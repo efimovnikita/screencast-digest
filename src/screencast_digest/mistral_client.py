@@ -3,6 +3,7 @@
 import base64
 import logging
 import os
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -24,6 +25,45 @@ def resolve_api_key(api_key: Optional[str] = None) -> str:
             "Mistral API key is required. Set MISTRAL_API_KEY environment variable or pass --api-key."
         )
     return key.strip()
+
+
+def resolve_proxy() -> Optional[str]:
+    """Resolve proxy URL from environment variables or Windows User registry."""
+    proxy = (
+        os.environ.get("HTTPS_PROXY")
+        or os.environ.get("HTTP_PROXY")
+        or os.environ.get("https_proxy")
+        or os.environ.get("http_proxy")
+        or os.environ.get("ALL_PROXY")
+        or os.environ.get("all_proxy")
+    )
+    if proxy and proxy.strip():
+        return proxy.strip()
+
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                for var_name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"):
+                    try:
+                        val, _ = winreg.QueryValueEx(key, var_name)
+                        if val and str(val).strip():
+                            return str(val).strip()
+                    except FileNotFoundError:
+                        pass
+        except Exception:
+            pass
+
+    return None
+
+
+def get_http_client(timeout: float = 60.0) -> httpx.Client:
+    """Create an httpx.Client configured with environment/registry proxy if present."""
+    proxy = resolve_proxy()
+    if proxy:
+        return httpx.Client(proxy=proxy, timeout=timeout)
+    return httpx.Client(timeout=timeout)
 
 
 def transcribe_audio(
@@ -51,12 +91,12 @@ def transcribe_audio(
     files = {"file": (path.name, file_bytes, "audio/mpeg")}
     data = {
         "model": model,
-        "timestamp_granularities[]": "segment",
+        "timestamp_granularities": "segment",
     }
 
     close_client = False
     if client is None:
-        client = httpx.Client(timeout=120.0)
+        client = get_http_client(timeout=300.0)
         close_client = True
 
     try:
@@ -145,7 +185,7 @@ def describe_frame(
 
     close_client = False
     if client is None:
-        client = httpx.Client(timeout=60.0)
+        client = get_http_client(timeout=60.0)
         close_client = True
 
     try:
@@ -206,7 +246,7 @@ def generate_summary(
 
     close_client = False
     if client is None:
-        client = httpx.Client(timeout=60.0)
+        client = get_http_client(timeout=60.0)
         close_client = True
 
     try:

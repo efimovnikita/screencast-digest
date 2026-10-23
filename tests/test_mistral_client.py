@@ -44,7 +44,7 @@ def test_transcribe_audio_payload_and_response(tmp_path):
         captured_requests.append(request)
         content_body = request.read().decode("utf-8", errors="ignore")
         assert "voxtral-mini-2602" in content_body
-        assert "timestamp_granularities[]" in content_body
+        assert "timestamp_granularities" in content_body
         assert "segment" in content_body
 
         return httpx.Response(

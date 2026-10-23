@@ -152,3 +152,42 @@ def extract_audio(
 
     logger.warning("Audio extraction produced missing or empty file: %s", out_path)
     return None
+
+
+def check_audio_has_sound(audio_path: str | Path, threshold_db: float = -60.0) -> bool:
+    """Check if audio contains actual audible sound above threshold_db using ffmpeg volumedetect.
+
+    Returns False if audio is complete silence (e.g. -91.0 dB digital zero), True otherwise.
+    """
+    import re
+
+    path = Path(audio_path)
+    if not path.is_file():
+        return False
+
+    cmd = [
+        "ffmpeg",
+        "-i",
+        str(path),
+        "-af",
+        "volumedetect",
+        "-f",
+        "null",
+        "-",
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        match = re.search(r"max_volume:\s*(-?[\d\.]+)\s*dB", proc.stderr)
+        if match:
+            max_vol = float(match.group(1))
+            return max_vol > threshold_db
+    except Exception as err:
+        logger.warning("Could not detect audio volume: %s", err)
+
+    return True

@@ -10,7 +10,12 @@ from pathlib import Path
 from typing import List, Optional
 
 from screencast_digest import __version__
-from screencast_digest.media import extract_audio, format_timestamp, get_video_info
+from screencast_digest.media import (
+    check_audio_has_sound,
+    extract_audio,
+    format_timestamp,
+    get_video_info,
+)
 from screencast_digest.mistral_client import (
     describe_frame,
     generate_summary,
@@ -93,6 +98,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 
 def run_pipeline(args: argparse.Namespace) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s [%(levelname)s] %(message)s",
@@ -143,9 +153,16 @@ def run_pipeline(args: argparse.Namespace) -> int:
             audio_path = artifacts_dir / f"{video_path.stem}.mp3"
             extracted_audio = extract_audio(video_path, audio_path)
             if extracted_audio:
-                print("[-] Транскрибация аудио через Mistral Voxtral...")
-                audio_segments = transcribe_audio(extracted_audio, api_key=api_key)
-                print(f"[+] Распознано {len(audio_segments)} сегментов речи.")
+                if not check_audio_has_sound(extracted_audio):
+                    print("[i] Аудиодорожка содержит только тишину, транскрибация речи пропущена.")
+                else:
+                    print("[-] Транскрибация аудио через Mistral Voxtral...")
+                    try:
+                        audio_segments = transcribe_audio(extracted_audio, api_key=api_key)
+                        print(f"[+] Распознано {len(audio_segments)} сегментов речи.")
+                    except Exception as err:
+                        print(f"[!] Предупреждение: ошибка транскрибации речи: {err}")
+                        print("[i] Продолжаем построение дайджеста на основе визуального ряда.")
             else:
                 print("[!] Не удалось извлечь аудиодорожку.")
         else:
@@ -232,6 +249,10 @@ def run_pipeline(args: argparse.Namespace) -> int:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args()
     sys.exit(run_pipeline(args))
 
