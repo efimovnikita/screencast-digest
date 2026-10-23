@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "screencast-digest"
+version = "0.1.0"
+description = "Automatic visual and audio digest generator for screencasts using Mistral AI"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27.0",
+    "opencv-python>=4.10.0",
+    "scenedetect>=0.6.4",
+]
+
+[project.scripts]
+screencast-digest = "screencast_digest.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-mock>=3.12.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/screencast_digest"]
